@@ -75,6 +75,20 @@ async function apiRequest(url, headers, maxRetries = 5) {
 }
 ```
 
+## Retrying Safely: 429s vs. Transient Errors
+
+Automatic retries are only safe when a repeat request can't cause a duplicate side effect. Two cases behave very differently:
+
+- **`429 Too Many Requests` — safe to retry for _any_ method**, including `POST`. A rate-limited request is rejected *before* Karbon processes it, so nothing was created or changed. Back off (using `Retry-After`) and retry.
+- **Transient `5xx` and network/transport failures — only retry _idempotent_ methods** (`GET`, `HEAD`, `PUT`, `DELETE`). If a `POST` fails with a `500` or the connection drops, the outcome is ambiguous: Karbon may have already created the entity before the failure surfaced. Blindly retrying risks a duplicate work item, contact, or payment.
+
+For a `POST` that fails transiently, don't auto-retry. Surface the error and reconcile instead — for example, search for the entity by a field you set (title, email, your own identifier) to check whether the first attempt actually landed before deciding to resend.
+
+| Failure                              | `GET` / `PUT` / `DELETE` | `POST`                          |
+| ------------------------------------ | ------------------------ | ------------------------------- |
+| `429 Too Many Requests`              | Retry with backoff       | Retry with backoff              |
+| Transient `5xx` / network / timeout  | Retry with backoff       | Do **not** auto-retry; reconcile |
+
 ## Staying Within the Limit
 
 ### Enable response compression

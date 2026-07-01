@@ -237,6 +237,8 @@ Content-Type: application/json
 
 ## Looking Up Clients by Your Own Identifier
 
+> **`UserDefinedIdentifier` is not `$filter`-able.** Trying to search on it — e.g. `GET /v3/Contacts?$filter=UserDefinedIdentifier eq 'MAG-C-0042'` — returns error `4002` (`The property 'UserDefinedIdentifier' cannot be used in the $filter query option.`). Use the dedicated lookup endpoints below instead.
+
 If you store your own identifiers against Karbon clients, you can look them up without needing to store Karbon's keys:
 
 ```http

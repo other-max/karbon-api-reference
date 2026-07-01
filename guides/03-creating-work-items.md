@@ -165,7 +165,11 @@ GET /v3/WorkItems?$filter=StartDate ge 2026-01-01
 
 ## Updating a Work Item
 
-Use PUT to update a work item. PUT replaces the entire record — any fields you omit will be cleared. **Always GET the record first, apply your changes, then PUT it back** to avoid accidentally losing data:
+Use PUT to update a work item. PUT replaces the entire record — any fields you omit will be cleared. **Always GET the record first, apply your changes, then PUT it back** to avoid accidentally losing data.
+
+> **Strip read-only fields before you PUT — or your status change is silently dropped.** A GET response includes read-only fields such as `WorkItemKey`, `PrimaryStatus`, and `SecondaryStatus`. If you echo these back in the PUT body, Karbon **silently ignores changes to the work item's status**: the request still returns `204 No Content` as though it succeeded, but the status is unchanged. Send only writable fields.
+
+Status is set through the writable **`WorkStatus`** field, using a value from `TenantSettings` (see the **Work Types and Statuses** section above). `PrimaryStatus` and `SecondaryStatus` are read-only, derived values — do **not** include them in the PUT body:
 
 ```http
 PUT https://api.karbonhq.com/v3/WorkItems/{WorkItemKey}
@@ -180,8 +184,28 @@ Content-Type: application/json
   "ClientType": "Organization",
   "StartDate": "2026-04-01T00:00:00Z",
   "DeadlineDate": "2026-06-30T00:00:00Z",
-  "PrimaryStatus": "In Progress"
+  "WorkStatus": "In Progress"
 }
 ```
 
-For partial updates, PATCH is supported but only for `Description` and `DeadlineDate`.
+The writable fields on a work item include `Title`, `AssigneeEmailAddress`, `ClientKey`, `ClientType`, `StartDate`, `DueDate`, `DeadlineDate`, `WorkType`, `WorkStatus`, `WorkTemplateKey`, `WorkScheduleKey`, `EstimatedBudget`, `Description`, and `FeeSettings`. Drop everything else the GET returned (`WorkItemKey`, `PrimaryStatus`, `SecondaryStatus`, `AssigneeKey`, `ClientName`, timestamps, and so on) before the PUT.
+
+### Partial updates with PATCH
+
+For small changes you can PATCH instead of running a full GET → merge → PUT. PATCH accepts only a fixed set of fields — sending any other field returns error `4002`. The patchable fields are:
+
+`Description`, `DeadlineDate`, `DeadlineDateFilingDeadline`, `DeadlineDateResolveType`, `Title`, `StartDate`, `DueDate`, `AssigneeEmailAddress`, and `WorkType`.
+
+Status fields (`WorkStatus`, `PrimaryStatus`) are **not** patchable — change status with the PUT flow above.
+
+```http
+PATCH https://api.karbonhq.com/v3/WorkItems/{WorkItemKey}
+Authorization: Bearer {token}
+AccessKey: {key}
+Content-Type: application/json
+
+{
+  "DeadlineDate": "2026-07-15T00:00:00Z",
+  "DeadlineDateResolveType": "Manual"
+}
+```
